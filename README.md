@@ -1,85 +1,64 @@
-# MCScan — Minecraft Security & Forensics Scanner
+# RUIN — Official Releases
 
-**MCScan** is a read-only, defensive Windows security and forensic investigation suite built specifically for Minecraft environments. It replaces ad-hoc third-party script downloaders with a cohesive, modular, audited codebase.
+Official prebuilt releases and Windows bootstrapper for **RUIN**, a read-only desktop forensic scanner for Minecraft: Java Edition (Windows 10/11 x64).
 
-## Safety Guarantees
+This repository only distributes compiled releases and the installer script. No source code is published here.
 
-MCScan is strictly **read-only**:
-- Never disables Windows Defender or adds Defender exclusions.
-- Never downloads or executes remote scripts or binaries.
-- Never deletes, quarantines, or modifies Minecraft installations, files, registry keys, or running processes.
-- Automatically redacts Minecraft access tokens, JWTs, Microsoft OAuth refresh tokens, Discord tokens, and webhook secrets at the data-model boundary before anything is stored, logged, or exported.
-- Tracks `(size, mtime_ns)` of every file read and reports a post-scan host integrity summary (`report.integrity`).
+**Maintainers / Collaborators:** earlystream · str4nge · kilawhy
 
-## Architecture (15 Independent Detection Modules)
+---
 
-| # | Module ID | Wave | Purpose |
-|---|-----------|------|---------|
-| 1 | `process` | 1 | Running processes, ancestry, standalone `java -jar` executions, topmost click-through ESP overlays, external cheat/injector/spoofer binaries |
-| 2 | `memory` | 2 | Read-only Java memory scan: manual-mapped PEs, erased-PE headers, unbacked thread starts, `wglSwapBuffers`/`JNI` inline hooks, live JVM Metaspace Doomsday/self-destructed cheats, YARA |
-| 3 | `minecraft_dirs` | 1 | Discovers 14 Minecraft launchers/clients, inspects `launcher_profiles.json` and logs |
-| 4 | `jars` | 2 | Deep static JAR/Mod analysis: SHA-256/SHA-512 mod provenance, ZIP timestamp-splice & piggyback detection, `0xCAFEBABE` constant-pool & fullwidth/Base64/bastore deobfuscation, stealth combat Mixin hooks, Doomsday bytecode, session stealers |
-| 5 | `dlls` | 2 | Loaded Java DLLs & Minecraft natives (offline `WinVerifyTrust` + `pefile` imports/JNI/entropy) |
-| 6 | `persistence` | 1 | Registry `Run`/`RunOnce`, Startup folders, Scheduled Tasks, Windows Services |
-| 7 | `registry` | 1 | IFEO Debugger hijacks, `AppInit_DLLs`, BAM execution history |
-| 8 | `network` | 1 | Active sockets against C2 IP IOCs + Windows `hosts` file Mojang auth redirection check |
-| 9 | `java_runtime` | 2 | Running JVM flags (`-javaagent`, `-agentlib:jdwp`, `-Xbootclasspath`), HotSpot `hsperfdata` v2 inspection, global `JAVA_TOOL_OPTIONS`, unusual classpaths |
-| 10 | `account_security` | 1 | Discord `discord_desktop_core/index.js` integrity + Fractureiser Stage 2 drop locations |
-| 11 | `history` | 1 | Windows Prefetch (MAM decompression + deleted-after-execution JAR detection), `$Recycle.Bin` (`$I`/`$R` deleted cheat recovery), `.lnk` shortcuts, Explorer `RecentDocs`, Shimcache (`10ts`), UserAssist, PCA, browser downloads |
-| 12 | `evasion` | 1 | Disabled forensic services, cleared Security/System event logs, clock tampering, NTFS USN Journal deletions |
-| 13 | `signatures` | 2 | Versioned SHA-256 hash matching + compiled YARA ruleset |
-| 14 | `behavior` | 3 | Multi-stage behavioral chain detection + cross-artifact correlation |
-| 15 | `timeline` | 3 | Unified chronological forensic timeline + recent mod modification / future-timestamp checks |
-
-## Supported Minecraft Environments
-
-Official Launcher / Vanilla (`.minecraft`), Fabric, Forge, NeoForge, Quilt, Lunar Client, Badlion Client, Feather Client, LabyMod, Prism Launcher, MultiMC, Modrinth App, CurseForge, plus custom user-specified paths.
-
-## Quick Start
-
-### Launch Windows GUI
-```powershell
-.venv\Scripts\mcscan-gui.exe
-# or via compiled standalone executable:
-dist\MCScan\MCScan.exe
-```
-
-### Run CLI Scan
-```powershell
-# Full read-only scan with JSON, CSV, and HTML exports
-.venv\Scripts\mcscan.exe scan --json-out report.json --csv-out findings.csv --html-out report.html
-
-# Run specific modules independently
-.venv\Scripts\mcscan.exe scan --modules minecraft_dirs jars signatures
-
-# List all 15 modules
-.venv\Scripts\mcscan.exe list-modules
-
-# Compare two historical scans
-.venv\Scripts\mcscan.exe compare baseline.json current.json
-```
-
-## Development & Building
+## Quick Run (Windows PowerShell)
 
 ```powershell
-# Install dependencies in isolated venv
-uv venv --python 3.12 .venv
-uv pip install --python .venv\Scripts\python.exe -e ".[gui,dev]"
-
-# Quality gates
-ruff check src tests
-ruff format --check src tests
-mypy src
-.venv\Scripts\python.exe -m pytest -v
-
-# Dependency vulnerability audit
-.venv\Scripts\pip-audit.exe
-
-# Build Windows standalone executable
-.venv\Scripts\pyinstaller.exe --noconfirm mcscan.spec
+$env:MCSCAN_MANIFEST_URL = "https://github.com/kilawhy/ruin-releases/releases/latest/download/release-manifest.json"
+irm "https://raw.githubusercontent.com/kilawhy/ruin-releases/main/install-and-run.ps1" | iex
 ```
 
-## Documentation
-- [Tool Review & Migration Rationale](docs/TOOL_REVIEW.md)
-- [Known Limitations & Privilege Requirements](docs/LIMITATIONS.md)
-- Example scan reports: `docs/examples/sample_scan.{json,csv,html}`
+What the bootstrapper does:
+- Verifies OS, architecture (x64), and free disk space
+- Downloads the latest release ZIP and checks its SHA-256 against `release-manifest.json`
+- Automatically downloads and installs Microsoft Visual C++ 2015–2022 Redistributable (x64) if missing (signature-verified)
+- Installs into `%LOCALAPPDATA%\MCScan` (no system Python required)
+- Runs a startup self-test and launches RUIN
+
+---
+
+## Requirements
+
+- Windows 10 or Windows 11 (64-bit / x64)
+- Windows PowerShell 5.1 or PowerShell 7+
+- Internet connection for first-time download
+
+> Running as **Administrator** is optional, but unlocks deeper Windows forensic sources (USN Journal, Security Event Logs, and full process memory inspection).
+
+---
+
+## Output & Privacy
+
+- Scans are **read-only** — RUIN does not modify or delete game files.
+- Reports are saved locally as standalone offline HTML files under:
+  `%LOCALAPPDATA%\MCScan\Reports\`
+- Raw JSON history is saved locally under:
+  `%LOCALAPPDATA%\MCScan\scans\`
+
+---
+
+## Disclaimer & Liability
+
+**earlystream**, **str4nge**, and **kilawhy** are **not responsible** for any damage, data loss, bans, crashes, false flags, or other issues resulting from downloading, running, or using RUIN (including any actions taken based on its scan results). Use this tool at your own risk and only on systems you own or have explicit permission to inspect.
+
+---
+
+## Restrictions & Terms of Use
+
+- **No reverse engineering:** Decompiling, disassembling, unpacking, or attempting to extract/analyze the internals of RUIN is strictly prohibited.
+- **No redistribution or reuse:** You may **not** re-upload, modify, repackage, resell, or reuse RUIN (or any part of it) in your own tools, servers, or services without explicit prior permission from **earlystream**, **str4nge**, or **kilawhy**.
+
+---
+
+## Releases
+
+All official builds are published on the [Releases](https://github.com/kilawhy/ruin-releases/releases) page alongside `release-manifest.json` and `SHA256SUMS.txt`.
+
+Always verify hashes before running downloaded binaries.
